@@ -89,15 +89,60 @@ def _cartao(i: int, resultado, unidades_existentes: dict[str, Unidade]) -> None:
             st.rerun()
 
 
+def _acoes_em_lote(pendentes, unidades_existentes: dict[str, Unidade]) -> None:
+    completas = [
+        r for r in pendentes
+        if not r.aviso and not r.fatura.campos_faltando and not _erros(r.fatura)
+    ]
+    col_confirmar, col_limpar = st.columns(2)
+    if col_confirmar.button(
+        f"Confirmar todas completas ({len(completas)})",
+        type="primary",
+        icon=":material/done_all:",
+        disabled=not completas,
+        width="stretch",
+    ):
+        for resultado in completas:
+            fatura = resultado.fatura
+            existente = unidades_existentes.get(fatura.uc)
+            geradora = fatura.tem_geracao or bool(existente and existente.geradora)
+            _salvar(fatura, geradora, existente)
+            _remover_da_fila(resultado, liberar_reenvio=False)
+        st.cache_data.clear()
+        ui.avisar(f"{len(completas)} fatura(s) confirmada(s) e salva(s).")
+        st.rerun()
+
+    if col_limpar.button("Limpar fila", icon=":material/delete_sweep:", width="stretch"):
+        st.session_state["_confirmar_limpar_fila"] = True
+
+    if st.session_state.get("_confirmar_limpar_fila"):
+        st.warning(
+            f"Isso vai remover todas as {len(pendentes)} fatura(s) da fila sem salvar no histórico.",
+            icon=":material/warning:",
+        )
+        c1, c2 = st.columns(2)
+        if c1.button("Confirmar limpeza da fila", type="primary", width="stretch"):
+            removidas = fila.limpar()
+            st.session_state.pop("arquivos_processados", None)
+            st.session_state["_confirmar_limpar_fila"] = False
+            ui.avisar(f"{removidas} fatura(s) removida(s) da fila.", ":material/delete_sweep:")
+            st.rerun()
+        if c2.button("Cancelar", width="stretch"):
+            st.session_state["_confirmar_limpar_fila"] = False
+            st.rerun()
+
+
 def render() -> None:
     st.title("Revisar leitura")
     pendentes = fila.listar()
 
     if not pendentes:
+        st.session_state["_confirmar_limpar_fila"] = False
         ui.estado_vazio("**Tudo revisado.** Nenhuma fatura esperando confirmação.", "enviar-faturas", "Enviar mais faturas")
         return
 
     st.caption(f"{len(pendentes)} fatura(s) aguardando confirmação. Campos com * são obrigatórios; as que precisam de atenção já vêm abertas.")
     unidades_existentes = {u.uc: u for u in unidades.listar()}
+    _acoes_em_lote(pendentes, unidades_existentes)
     for i, resultado in enumerate(list(pendentes)):
         _cartao(i, resultado, unidades_existentes)

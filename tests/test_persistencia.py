@@ -82,3 +82,20 @@ def test_reimportar_substitui_a_fatura_do_mesmo_mes(banco):
     repositorio.salvar(Fatura(uc="1", mes_ref="2026-09", total_rs=150.0))
     df = repositorio.tabela()
     assert len(df) == 1 and df.iloc[0]["total_rs"] == 150.0
+
+
+def test_salvar_fatura_remove_pendencia_correspondente(banco):
+    from solar.faturas import pendentes
+    from solar.faturas.extracao import ResultadoExtracao
+
+    pendentes.adicionar(ResultadoExtracao(Fatura(uc="1", mes_ref="2026-09", arquivo="a.pdf", total_rs=100.0), ""))
+    pendentes.adicionar(ResultadoExtracao(Fatura(uc="1", mes_ref="2026-09", arquivo="a_dup.pdf", total_rs=100.0), ""))
+    pendentes.adicionar(ResultadoExtracao(Fatura(uc="2", mes_ref="2026-10", arquivo="b.pdf", total_rs=50.0), ""))
+    assert pendentes.contar() == 3
+
+    repositorio.salvar(Fatura(uc="1", mes_ref="2026-09", arquivo="outro.pdf", total_rs=100.0))
+    assert pendentes.contar() == 1
+    assert pendentes.listar()[0].fatura.arquivo == "b.pdf"
+
+    assert pendentes.limpar() == 1
+    assert pendentes.contar() == 0

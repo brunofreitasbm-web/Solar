@@ -4,6 +4,7 @@ import pandas as pd
 
 from solar import unidades
 from solar.db import conexao
+from solar.faturas import pendentes
 from solar.faturas.modelo import Fatura
 
 COLUNAS_DB = (
@@ -28,6 +29,7 @@ def salvar(fatura: Fatura) -> None:
             f"INSERT INTO faturas ({colunas}) VALUES ({marcadores}) ON CONFLICT (uc, mes_ref) DO UPDATE SET {atualizacoes}",
             dados,
         )
+    pendentes.remover_correspondentes(fatura.uc, fatura.mes_ref, fatura.arquivo)
 
 
 def marcar_paga(uc: str, mes_ref: str, pago_em: str, valor_pago: float | None = None) -> None:

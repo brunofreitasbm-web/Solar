@@ -33,3 +33,28 @@ def contar() -> int:
 def remover(arquivo: str) -> None:
     with conexao() as con:
         con.execute("DELETE FROM faturas_pendentes WHERE arquivo = ?", (arquivo,))
+
+
+def remover_correspondentes(uc: str, mes_ref: str, arquivo: str = "") -> int:
+    """Remove da fila qualquer pendência do mesmo arquivo ou mesmo par (uc, mes_ref)."""
+    with conexao() as con:
+        linhas = con.execute("SELECT id, arquivo, dados_json FROM faturas_pendentes").fetchall()
+        ids = []
+        for linha in linhas:
+            if arquivo and linha["arquivo"] == arquivo:
+                ids.append(linha["id"])
+                continue
+            fatura = json.loads(linha["dados_json"]).get("fatura", {})
+            if uc and mes_ref and fatura.get("uc") == uc and fatura.get("mes_ref") == mes_ref:
+                ids.append(linha["id"])
+        if ids:
+            marcadores = ", ".join("?" for _ in ids)
+            con.execute(f"DELETE FROM faturas_pendentes WHERE id IN ({marcadores})", ids)
+    return len(ids)
+
+
+def limpar() -> int:
+    with conexao() as con:
+        total = con.execute("SELECT COUNT(*) FROM faturas_pendentes").fetchone()[0]
+        con.execute("DELETE FROM faturas_pendentes")
+    return total
