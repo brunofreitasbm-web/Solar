@@ -1,48 +1,68 @@
 import re
-from typing import Iterator
+from typing import AsyncIterator
 
+from solar.equatorial_cursor import definir_rotulo, mover_e_clicar
+
+URL_HOME = "https://agenciavirtual.equatorialenergia.com.br/Home/"
 URL_SEGUNDA_VIA = "https://agenciavirtual.equatorialenergia.com.br/SegundaVia/"
-SELETOR_UNIDADE = ".item-imovel"
+SELETOR_CARTAO = ".card-imovel"
+SELETOR_APELIDO = ".card-imovel--apelido"
+SELETOR_CABECALHO_UNIDADE = ".cabecalhoPagina-contrato"
 SELETOR_CONTA = ".conta-segundavia"
 SELETOR_BAIXAR = "button.btn-download-segundavia"
-TEXTO_MAIS_IMOVEIS = "Mostrar mais imóveis"
-ESPERA_LISTA_MS = 25000
-ESPERA_PDF_MS = 20000
+ESPERA_LISTA_MS = 40000
+ESPERA_PDF_MS = 25000
+TENTATIVAS_SELECAO = 2
 
 _RE_VALOR = re.compile(r"R\$\s*([\d.]+,\d{2})")
 _RE_MES = re.compile(r"([A-Za-zçÇãÃ]+)\s+(\d{4})")
+_RE_UC = re.compile(r"Unidade consumidora\s*([\d.\-]+)")
 
 
-def _abrir_lista_de_unidades(page) -> int:
-    page.goto(URL_SEGUNDA_VIA, timeout=45000)
-    page.wait_for_selector(SELETOR_UNIDADE, timeout=ESPERA_LISTA_MS)
-    while True:
-        mais = page.get_by_text(TEXTO_MAIS_IMOVEIS, exact=True)
-        if mais.count() == 0 or not mais.first.is_visible():
-            break
-        antes = page.locator(SELETOR_UNIDADE).count()
-        mais.first.click()
-        page.wait_for_timeout(1500)
-        if page.locator(SELETOR_UNIDADE).count() == antes:
-            break
-    return page.locator(SELETOR_UNIDADE).count()
+async def _abrir_home(page) -> None:
+    await page.goto(URL_HOME, timeout=45000)
+    await page.wait_for_selector(SELETOR_CARTAO, timeout=ESPERA_LISTA_MS)
+    await page.wait_for_timeout(2000)
+    await page.mouse.wheel(0, 8000)
+    await page.wait_for_timeout(1500)
 
 
-def contar_unidades(page) -> int:
-    return _abrir_lista_de_unidades(page)
+async def contar_unidades(page) -> int:
+    await _abrir_home(page)
+    return await page.locator(SELETOR_CARTAO).count()
 
 
-def abrir_unidade(page, indice: int) -> tuple[str, bool]:
-    """Entra na unidade e espera as contas carregarem. Retorna (identificação da unidade, tem contas)."""
-    _abrir_lista_de_unidades(page)
-    cartao = page.locator(SELETOR_UNIDADE).nth(indice)
-    texto = " ".join(cartao.inner_text().split())
-    cartao.click()
+async def _selecionar_e_abrir_contas(page, indice: int) -> tuple[str, str, bool]:
+    await _abrir_home(page)
+    cartao = page.locator(SELETOR_CARTAO).nth(indice)
+    apelido = " ".join((await cartao.locator(SELETOR_APELIDO).first.inner_text()).split())
+    uc = _RE_UC.search(" ".join((await cartao.inner_text()).split()))
+    numero = uc.group(1) if uc else apelido
+    await definir_rotulo(page, apelido)
+    await mover_e_clicar(page, cartao.get_by_text("Selecionar", exact=True).first)
+    await page.wait_for_timeout(3000)
+    await page.goto(URL_SEGUNDA_VIA, timeout=45000)
+    await definir_rotulo(page, apelido)
     try:
-        page.wait_for_selector(SELETOR_CONTA, timeout=ESPERA_LISTA_MS)
+        await page.wait_for_selector(SELETOR_CONTA, timeout=ESPERA_LISTA_MS)
+        await page.wait_for_selector(SELETOR_CABECALHO_UNIDADE, timeout=ESPERA_LISTA_MS)
     except Exception:
-        return texto, False
-    return texto, True
+        return apelido, numero, False
+    cabecalho = " ".join((await page.locator(SELETOR_CABECALHO_UNIDADE).first.inner_text()).split())
+    return apelido, numero, apelido in cabecalho
+
+
+async def abrir_unidade(page, indice: int) -> tuple[str, str, bool]:
+    """Seleciona a unidade na Home e abre as contas dela.
+
+    Retorna (apelido, número da unidade, abriu a unidade certa). A conferência pelo cabeçalho evita
+    baixar contas de uma unidade e registrá-las como se fossem de outra.
+    """
+    for _ in range(TENTATIVAS_SELECAO):
+        apelido, numero, ok = await _selecionar_e_abrir_contas(page, indice)
+        if ok:
+            return apelido, numero, True
+    return apelido, numero, False
 
 
 def identificar_conta(unidade: str, texto_conta: str) -> str:
@@ -52,11 +72,27 @@ def identificar_conta(unidade: str, texto_conta: str) -> str:
     return "|".join([unidade, mes.group(0) if mes else "", valor.group(1) if valor else ""])
 
 
-def contas_da_unidade(page) -> Iterator[tuple[str, object]]:
-    """Gera (texto da conta, botão de baixar) para cada conta listada."""
+async def contas_da_unidade(page, passo: int = 1, resto: int = 0) -> AsyncIterator[tuple[str, object]]:
+    """Gera (texto da conta, botão de baixar) das contas cujo índice deixa `resto` ao dividir por `passo`.
+
+    Vários trabalhadores usam o mesmo `passo` com restos diferentes para repartir as contas da unidade.
+    """
     contas = page.locator(SELETOR_CONTA)
-    for i in range(contas.count()):
+    for i in range(resto, await contas.count(), passo):
         conta = contas.nth(i)
         botao = conta.locator(SELETOR_BAIXAR)
-        if botao.count():
-            yield " ".join(conta.inner_text().split()), botao.first
+        if await botao.count():
+            yield " ".join((await conta.inner_text()).split()), botao.first
+
+
+async def abrir_contas_da_unidade_ja_escolhida(page, apelido: str) -> bool:
+    """Abre as contas na página (outra janela) da unidade que o portal já tem selecionada na sessão."""
+    await page.goto(URL_SEGUNDA_VIA, timeout=45000)
+    await definir_rotulo(page, apelido)
+    try:
+        await page.wait_for_selector(SELETOR_CONTA, timeout=ESPERA_LISTA_MS)
+        await page.wait_for_selector(SELETOR_CABECALHO_UNIDADE, timeout=ESPERA_LISTA_MS)
+    except Exception:
+        return False
+    cabecalho = " ".join((await page.locator(SELETOR_CABECALHO_UNIDADE).first.inner_text()).split())
+    return apelido in cabecalho

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import shutil
@@ -6,8 +7,9 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from solar import config, equatorial_portal as portal
-from solar.faturas.baixadas import FaturasConhecidas, nomes_no_banco
+from solar import config
+from solar.equatorial_download import baixar_faturas
+from solar.faturas.baixadas import nomes_no_banco
 from solar.faturas.extracao import ResultadoExtracao, extrair
 from solar.faturas.importacao import salvar_se_completa
 
@@ -55,6 +57,7 @@ def esta_autenticado_na_pagina(page) -> bool:
             or "accounts.google.com" in url
             or "appleid.apple.com" in url
             or "/ca/redirect" in url
+            or "/login" in url
             or url == "about:blank"
         ):
             return False
@@ -377,65 +380,6 @@ def verificar_autenticado() -> bool:
     return tem_sessao_salva()
 
 
-def _baixar_clicando(page, gatilho, timeout_ms: int) -> tuple[bytes, str] | None:
-    try:
-        with page.expect_download(timeout=timeout_ms) as info:
-            gatilho.click(timeout=3000)
-        download = info.value
-        return Path(download.path()).read_bytes(), download.suggested_filename
-    except Exception:
-        return None
-
-
-def _baixar_unidade(page, unidade: str, conhecidas, arquivos, avisar) -> tuple[int, int]:
-    repetidas = falhas = 0
-    for texto, botao in portal.contas_da_unidade(page):
-        chave = portal.identificar_conta(unidade, texto)
-        if conhecidas.conta_ja_baixada(chave):
-            repetidas += 1
-            continue
-        baixado = _baixar_clicando(page, botao, portal.ESPERA_PDF_MS)
-        if baixado is None:
-            falhas += 1
-            continue
-        conteudo, nome = baixado
-        conhecidas.marcar_conta(chave)
-        if conhecidas.ja_existe(conteudo):
-            repetidas += 1
-            continue
-        caminho = _guardar_fatura(conhecidas, nome or f"fatura_equatorial_{int(time.time())}.pdf", conteudo)
-        arquivos.append(caminho)
-        avisar(f"Nova fatura: {caminho.name}")
-    return repetidas, falhas
-
-
-def _baixar_todas_as_unidades(page, conhecidas, arquivos, avisar) -> str:
-    total = portal.contar_unidades(page)
-    repetidas = falhas = 0
-    for i in range(total):
-        unidade, tem_contas = portal.abrir_unidade(page, i)
-        avisar(f"Unidade {i + 1} de {total}: {unidade[:60]}")
-        if not tem_contas:
-            continue
-        rep, fal = _baixar_unidade(page, unidade, conhecidas, arquivos, avisar)
-        repetidas += rep
-        falhas += fal
-    return f"{len(arquivos)} nova(s), {repetidas} já baixada(s) antes" + (f", {falhas} sem download." if falhas else ".")
-
-
-def _guardar_fatura(conhecidas: FaturasConhecidas, nome: str, conteudo: bytes) -> Path:
-    nome = conhecidas.nome_livre(nome)
-    caminho = PASTA_DOWNLOADS / nome
-    caminho.write_bytes(conteudo)
-    conhecidas.registrar(nome, conteudo)
-    try:
-        config.PASTA_GOOGLE_DRIVE.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(caminho, config.PASTA_GOOGLE_DRIVE / nome)
-    except OSError:
-        pass
-    return caminho
-
-
 def baixar_faturas_equatorial(
     callback_progresso: Callable[[str], None] | None = None,
     headless: bool = False,
@@ -446,7 +390,6 @@ def baixar_faturas_equatorial(
             callback_progresso(msg)
 
     PASTA_DOWNLOADS.mkdir(parents=True, exist_ok=True)
-    arquivos_baixados: list[Path] = []
 
     _avisar("Iniciando navegador...")
     from playwright.sync_api import sync_playwright
@@ -457,7 +400,7 @@ def baixar_faturas_equatorial(
             page = context.pages[0] if context.pages else context.new_page()
 
             _avisar("Acessando portal da Equatorial...")
-            page.goto(URL_AGENCIA, timeout=45000)
+            page.goto(URL_SEGUNDA_VIA, timeout=45000)
             page.wait_for_timeout(3000)
             _tratar_bloqueio_antirobo(page, headless=headless, callback_progresso=_avisar)
 
@@ -494,24 +437,11 @@ def baixar_faturas_equatorial(
                         raise RuntimeError("A janela do navegador foi fechada antes da confirmação do login na Equatorial.")
                     raise RuntimeError("Tempo limite para login na Equatorial esgotado (180s).")
 
-            # Agora que está autenticado e com cookies de permissão, acessa Segunda Via
+            _avisar("Confirmando acesso à 2ª via...")
             page = obter_pagina_ativa(context) or page
-            _avisar("Acessando tela de 2ª via e faturas...")
             page.goto(URL_SEGUNDA_VIA, timeout=45000)
             page.wait_for_timeout(3000)
             _tratar_bloqueio_antirobo(page, headless=headless, callback_progresso=_avisar)
-
-            # Garante que está na tela de Segunda Via na página ativa
-            page = obter_pagina_ativa(context) or page
-            if "segundavia" not in page.url.lower():
-                _avisar("Carregando tela de 2ª via e faturas...")
-                page.goto(URL_SEGUNDA_VIA, timeout=45000)
-                page.wait_for_timeout(4000)
-
-
-            conhecidas = FaturasConhecidas([PASTA_DOWNLOADS, config.PASTA_GOOGLE_DRIVE], ARQUIVO_CONTAS_BAIXADAS)
-            resumo = _baixar_todas_as_unidades(page, conhecidas, arquivos_baixados, _avisar)
-            _avisar(resumo)
         finally:
             try:
                 context.close()
@@ -519,7 +449,7 @@ def baixar_faturas_equatorial(
                 pass
             _limpar_processos_residuais()
 
-    return arquivos_baixados
+    return asyncio.run(baixar_faturas(PASTA_DOWNLOADS, ARQUIVO_CONTAS_BAIXADAS, _avisar, headless))
 
 
 def obter_arquivos_drive() -> tuple[list[Path], list[Path]]:

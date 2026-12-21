@@ -2,12 +2,10 @@
 title Solar ROI
 cd /d "%~dp0"
 
-rem Atualiza o codigo (se estiver sem internet, segue com a versao atual).
-git checkout master >nul 2>&1
-git pull --ff-only origin master >nul 2>&1
-
 rem Primeira execucao: cria o ambiente Python do projeto.
 if not exist ".venv\Scripts\python.exe" (
+    git checkout master >nul 2>&1
+    git pull --ff-only origin master >nul 2>&1
     echo Preparando o Solar ROI pela primeira vez. Isso leva alguns minutos...
     py -m venv .venv 2>nul || python -m venv .venv
     if not exist ".venv\Scripts\python.exe" (
@@ -15,8 +13,16 @@ if not exist ".venv\Scripts\python.exe" (
         pause
         exit /b 1
     )
+    ".venv\Scripts\python.exe" -m pip install -q -r requirements.txt
+) else (
+    rem Atualiza codigo e dependencias via atualizador (fallback silencioso se offline).
+    ".venv\Scripts\python.exe" -m solar.atualizador >nul 2>&1
+    if errorlevel 1 (
+        git checkout master >nul 2>&1
+        git pull --ff-only origin master >nul 2>&1
+    )
+    ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check --retries 1 --timeout 5 -r requirements.txt >nul 2>&1
 )
-".venv\Scripts\python.exe" -m pip install -q -r requirements.txt
 
 rem Usa os dados do executavel antigo (faturas, PDFs, backups) se ele existir, e traz os loggers para la uma unica vez.
 if exist "dist\SolarROI\data\solar.db" (
