@@ -4,6 +4,7 @@ import streamlit as st
 
 from paginas import navegacao, painel_dados, ui
 from solar import backup, config, configuracoes
+from solar.faturas import pasta_automatica
 from solar.loggers import agendador
 
 ASSETS = Path(__file__).parent / "assets"
@@ -44,6 +45,7 @@ def _barra_lateral() -> None:
 _backup_automatico()
 if not config.NO_CELULAR:
     agendador.iniciar()
+    pasta_automatica.iniciar()
 nav = st.navigation(navegacao.construir(), position="sidebar", expanded=True)
 _barra_lateral()
 ui.mostrar_avisos()

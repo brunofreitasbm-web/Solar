@@ -27,6 +27,13 @@ Os dados ficam só no seu PC: `data/solar.db` e `data/pdfs/` (fora do git). Opci
 `ANTHROPIC_API_KEY` no `.env` ativa a leitura por IA para faturas que o parser não entende.
 Se algo der errado ao abrir, o motivo fica em `data/solar_app.log`.
 
+## Faturas pelo Google Drive
+
+Instale o [Google Drive para computador](https://www.google.com/drive/download/) e jogue os PDFs na pasta
+`Faturas de Energia Equatorial`. Com o Solar aberto, cada fatura nova entra em até 1 minuto; a que vier
+incompleta vai para **Revisar leitura**. Se a pasta não for encontrada sozinha, informe o caminho em
+**Enviar faturas → Pasta do Drive**. Não funciona no app de celular.
+
 ## No celular
 
 Há um app Android que roda o Solar no próprio celular e se atualiza pelo Obtainium: veja [android/README.md](android/README.md).
@@ -35,7 +42,7 @@ Há um app Android que roda o Solar no próprio celular e se atualiza pelo Obtai
 
 | Página | Para quê |
 |---|---|
-| Enviar faturas | Arraste PDFs ou aponte uma pasta (lê subpastas; salva direto o que veio completo). |
+| Enviar faturas | Leitura automática da pasta do Google Drive; também aceita arrastar PDFs ou apontar outra pasta. |
 | Revisar leitura | Confirma/corrige só as faturas com campo faltando. |
 | Unidades | Quais são geradoras, kWp, coordenadas, data do pedido de conexão. |
 | Dashboard | Economia, ROI, payback e equilíbrio previstos (com Fio B escalonado), financiamento, créditos. |

@@ -18,6 +18,7 @@ class Configuracoes:
     reajuste_tarifa_anual: float = config.PADRAO_REAJUSTE_TARIFA_ANUAL
     performance_ratio: float = config.PADRAO_PERFORMANCE_RATIO
     pasta_backup: str = ""
+    pasta_faturas: str = ""
 
     @property
     def completo(self) -> bool:

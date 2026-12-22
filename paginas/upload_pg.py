@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from paginas import ui
+from paginas import pasta_automatica_ui, ui
 from solar import config
 from solar.faturas import pendentes as fila
 from solar.faturas.armazenamento_mensal import (
@@ -203,11 +203,14 @@ def render() -> None:
         _aba_arquivos()
         return
 
-    aba_upload, aba_pasta = st.tabs([
+    aba_drive, aba_upload, aba_pasta = st.tabs([
+        ":material/sync: Pasta do Drive",
         ":material/upload_file: Arrastar arquivos",
         ":material/folder: Outra pasta",
     ], key="upload_aba_ativa")  # sem key, a aba volta pra 1ª a cada rerun e esconde o resultado do processamento
 
+    with aba_drive:
+        pasta_automatica_ui.render()
     with aba_upload:
         _aba_arquivos()
     with aba_pasta:

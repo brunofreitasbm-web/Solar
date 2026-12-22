@@ -12,6 +12,7 @@ from solar.equatorial_download import baixar_faturas
 from solar.faturas.baixadas import nomes_no_banco
 from solar.faturas.extracao import ResultadoExtracao, extrair
 from solar.faturas.importacao import salvar_se_completa
+from solar.faturas.pasta_automatica import pasta_faturas
 
 PASTA_PERFIL = config.PASTA_DADOS / "perfil_equatorial"
 PASTA_DOWNLOADS = config.PASTA_PDFS / "equatorial"
@@ -455,7 +456,7 @@ def baixar_faturas_equatorial(
 def obter_arquivos_drive() -> tuple[list[Path], list[Path]]:
     """Compara as faturas na pasta do Google Drive com as já cadastradas no banco de dados.
     Retorna (todas_as_faturas_drive, faturas_novas_para_importar)."""
-    pasta = config.PASTA_GOOGLE_DRIVE
+    pasta = pasta_faturas()
     if not pasta.exists():
         return [], []
 
@@ -471,12 +472,13 @@ def obter_arquivos_drive() -> tuple[list[Path], list[Path]]:
 
 def sincronizar_com_google_drive(arquivos: list[Path] | None = None) -> int:
     """Copia faturas baixadas para a pasta do Google Drive."""
-    config.PASTA_GOOGLE_DRIVE.mkdir(parents=True, exist_ok=True)
+    pasta = pasta_faturas()
+    pasta.mkdir(parents=True, exist_ok=True)
     lista = arquivos or list(PASTA_DOWNLOADS.glob("*.pdf"))
     copiados = 0
     for arq in lista:
         try:
-            destino = config.PASTA_GOOGLE_DRIVE / arq.name
+            destino = pasta / arq.name
             shutil.copy2(arq, destino)
             copiados += 1
         except Exception:
