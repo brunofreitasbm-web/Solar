@@ -8,6 +8,7 @@ from solar import config
 from solar import equatorial_portal as portal
 from solar.equatorial_cursor import CORES, mover_e_clicar, script_cursor
 from solar.faturas.baixadas import FaturasConhecidas
+from solar.faturas.pasta_automatica import pasta_faturas
 
 PASTA_PERFIL = config.PASTA_DADOS / "perfil_equatorial"
 
@@ -49,8 +50,9 @@ def _guardar(execucao: _Execucao, nome: str, conteudo: bytes) -> Path:
     caminho.write_bytes(conteudo)
     execucao.conhecidas.registrar(nome, conteudo)
     try:
-        config.PASTA_GOOGLE_DRIVE.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(caminho, config.PASTA_GOOGLE_DRIVE / nome)
+        destino = pasta_faturas()
+        destino.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(caminho, destino / nome)
     except OSError:
         pass
     return caminho
@@ -134,7 +136,7 @@ async def baixar_faturas(pasta: Path, arquivo_contas: Path, avisar: Avisar, head
     """
     from playwright.async_api import async_playwright
 
-    execucao = _Execucao(FaturasConhecidas([pasta, config.PASTA_GOOGLE_DRIVE], arquivo_contas), pasta, avisar)
+    execucao = _Execucao(FaturasConhecidas([pasta, pasta_faturas()], arquivo_contas), pasta, avisar)
     async with async_playwright() as p:
         contexto = await _abrir_contexto(p, headless)
         try:

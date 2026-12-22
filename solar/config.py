@@ -63,4 +63,9 @@ DESCONTO_USINA_NOVA = 0.10
 
 # Sincronização Google Drive e Notificações Google Agenda
 PASTA_GOOGLE_DRIVE = Path(r"C:\Users\bruno\Documents\Faturas de Energia Equatorial")
+# Onde o Google Drive para computador costuma montar a mesma pasta; a primeira que existir vale.
+PASTAS_DRIVE_CONHECIDAS = tuple(
+    Path(base) / "Faturas de Energia Equatorial"
+    for base in (r"G:\Meu Drive", r"G:\My Drive", Path.home() / "Meu Drive", Path.home() / "My Drive")
+)
 EMAIL_ISABELA = "isabella.vgoncalves@gmail.com"
