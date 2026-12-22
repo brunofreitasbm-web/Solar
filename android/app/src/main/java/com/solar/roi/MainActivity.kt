@@ -21,7 +21,6 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 
 private const val PEDIDO_ARQUIVO = 1
-private const val ETIQUETA = "SolarROI"
 /** Se o "pronto" nunca chegar, a tela de abertura sai para não esconder a mensagem de erro da página. */
 private const val ESPERA_MAXIMA_MS = 90_000L
 

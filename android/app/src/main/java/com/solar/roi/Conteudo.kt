@@ -1,6 +1,7 @@
 package com.solar.roi
 
 import android.content.res.AssetManager
+import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
@@ -24,6 +25,8 @@ private val TIPOS = mapOf(
 
 fun tipoDe(caminho: String) = TIPOS[caminho.substringAfterLast('.').lowercase()] ?: "application/octet-stream"
 
+const val ETIQUETA = "SolarROI"
+
 /** Devolve null para o que o WebView deve buscar na internet normalmente. */
 fun responder(arquivos: AssetManager, pedido: WebResourceRequest): WebResourceResponse? = when (pedido.url.host) {
     HOST_DO_APP -> doApp(arquivos, pedido.url.path.orEmpty().trimStart('/'))
@@ -34,7 +37,8 @@ fun responder(arquivos: AssetManager, pedido: WebResourceRequest): WebResourceRe
 private fun doApp(arquivos: AssetManager, caminho: String): WebResourceResponse = try {
     WebResourceResponse(tipoDe(caminho), null, 200, "OK", CORS, arquivos.open(caminho))
 } catch (_: IOException) {
-    vazio(404, "Não encontrado")
+    Log.w(ETIQUETA, "Arquivo pedido pela página não existe no app: $caminho")
+    vazio(404, "Not Found")
 }
 
 private fun daAneel(pedido: WebResourceRequest): WebResourceResponse? {
@@ -46,13 +50,14 @@ private fun daAneel(pedido: WebResourceRequest): WebResourceResponse? {
         conexao.readTimeout = TEMPO_LIMITE_MS
         val corpo = if (conexao.responseCode < 400) conexao.inputStream else conexao.errorStream
         WebResourceResponse(
-            "application/json", "utf-8", conexao.responseCode, conexao.responseMessage.ifEmpty { "OK" }, CORS,
+            "application/json", "utf-8", conexao.responseCode, "Upstream", CORS,
             corpo ?: ByteArrayInputStream(ByteArray(0)),
         )
     } catch (_: IOException) {
-        vazio(502, "Sem conexão")
+        vazio(502, "Bad Gateway")
     }
 }
 
+/** O WebView recusa (e derruba o app) motivo de status com acento. */
 private fun vazio(codigo: Int, motivo: String) =
     WebResourceResponse("text/plain", "utf-8", codigo, motivo, CORS, ByteArrayInputStream(ByteArray(0)))
