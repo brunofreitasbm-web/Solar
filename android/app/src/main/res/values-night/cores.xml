@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundo">#FF0B0F19</color>
+    <color name="texto">#FFF8FAFC</color>
+    <color name="texto_suave">#FF94A3B8</color>
+    <color name="primaria">#FF38BDF8</color>
+    <color name="sobre_primaria">#FF0B0F19</color>
+
+</resources>

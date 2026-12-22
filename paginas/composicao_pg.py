@@ -74,12 +74,11 @@ def render() -> None:
     c2.metric("Conta real", graficos.rs(c.real), delta=f"-{graficos.rs(c.economia)}", delta_color="inverse", border=True)
     c3.metric("Economia", f"{100 * c.economia / c.sem_usina:.0f}% da conta" if c.sem_usina else "—", border=True)
 
-    st.plotly_chart(graficos_analise.grafico_cascata(c), width="stretch")
+    ui.graficos_lado_a_lado(graficos_analise.grafico_cascata(c), graficos_analise.grafico_composicao(c))
     nao_evitavel = c.fio_b + c.beneficio_scee + c.cip + c.bandeira
     if c.real:
         st.markdown(f"**{100 * nao_evitavel / c.real:.0f}% da conta que sobra** é Fio B, benefício tarifário, iluminação pública e bandeira — "
                     f"custos que a compensação não elimina.")
-    st.plotly_chart(graficos_analise.grafico_composicao(c), width="stretch")
     st.caption("Laranja: custos que nascem da compensação (Fio B e benefício tarifário). Cinza: custos que existiriam sem usina. "
                "Azul: energia que ainda é cobrada por kWh.")
 

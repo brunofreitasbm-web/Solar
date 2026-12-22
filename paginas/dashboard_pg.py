@@ -13,7 +13,7 @@ def _kpis(p: painel_dados.Painel, acumulado, payback_previsto: str | None) -> No
     economia_total = resumo["economia_rs"].sum()
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Economia acumulada", graficos.rs(economia_total, 2), border=True)
-    col2.metric("Economia nos últimos 12 meses", graficos.rs(resumo.tail(12)["economia_rs"].sum(), 2), border=True)
+    col2.metric("Economia em 12 meses", graficos.rs(resumo.tail(12)["economia_rs"].sum(), 2), border=True)
     col3.metric("ROI até hoje", f"{acumulado['roi_pct'].iloc[-1]:.1f}%" if cfg.completo else "—", border=True)
     payback = roi.mes_payback(acumulado)
     col4.metric("Payback" if payback else "Payback previsto", _mes(payback or payback_previsto), border=True)
@@ -44,6 +44,13 @@ def _bloco_financiamento(p: painel_dados.Painel, eq_com: str | None) -> None:
     c3.metric("Saldo líquido acumulado", graficos.rs(saldo), help="Economia menos parcelas pagas até hoje.", border=True)
     c4.metric("Custo do financiamento", f"{((1 + taxa) ** 12 - 1) * 100:.1f}% a.a." if taxa else "—",
               help="Taxa embutida no valor financiado × parcelas. Compare com o CDI antes de decidir amortizar.", border=True)
+    col_grafico, col_leitura = st.columns([2, 1], vertical_alignment="center")
+    col_grafico.plotly_chart(graficos.grafico_economia_vs_parcela(fluxo), width="stretch")
+    with col_leitura:
+        _leitura_financiamento(p.cfg, fluxo, saldo, eq_com)
+
+
+def _leitura_financiamento(cfg, fluxo, saldo: float, eq_com: str | None) -> None:
     ultimos = fluxo[fluxo["parcela_rs"] > 0].tail(6)
     if len(ultimos) and (ultimos["saldo_liquido_rs"] >= 0).all():
         st.success("Nos últimos 6 meses a economia cobriu a parcela todos os meses.", icon=":material/trending_up:")
@@ -51,7 +58,6 @@ def _bloco_financiamento(p: painel_dados.Painel, eq_com: str | None) -> None:
         st.warning(f"Em média, nos últimos 6 meses a economia {'cobre' if ultimos['saldo_liquido_rs'].mean() >= 0 else 'ficou'} "
                    f"{graficos.rs_md(abs(ultimos['saldo_liquido_rs'].mean()))} {'acima' if ultimos['saldo_liquido_rs'].mean() >= 0 else 'abaixo'} da parcela.",
                    icon=":material/trending_down:")
-    st.plotly_chart(graficos.grafico_economia_vs_parcela(fluxo), width="stretch")
     termino = financiamento.mes_parcelas_termina(cfg)
     if termino:
         st.caption(f"Parcelas até {_mes(termino)} · total financiado {graficos.rs_md(cfg.valor_financiado, 2)}")
@@ -60,9 +66,20 @@ def _bloco_financiamento(p: painel_dados.Painel, eq_com: str | None) -> None:
                 f"**{_mes(eq_com)}** (já contando a subida do Fio B).", icon=":material/balance:")
 
 
+def _comparacao_renda_fixa(p: painel_dados.Painel) -> None:
+    cfg = p.cfg
+    st.subheader("Comparação com renda fixa")
+    comparativo = benchmarks.comparar_com_investimento(cfg.investimento_total, cfg.data_investimento, p.resumo["economia_rs"].sum())
+    for rotulo, chave in (("Usina (economia)", "economia_acumulada_rs"), ("Se fosse CDI", "cdi_valor_final_rs"), ("Se fosse IPCA", "ipca_valor_final_rs")):
+        valor = comparativo[chave]
+        st.metric(rotulo, graficos.rs(valor, 2) if valor is not None else "—", border=True)
+    st.caption("A comparação é do valor investido que seria devolvido pelo CDI/IPCA contra a economia acumulada da usina; "
+               "a usina continua economizando depois do payback, a renda fixa devolveria só o capital corrigido.")
+
+
 def _bloco_projecao(p: painel_dados.Painel, pb_com: str | None, pb_sem: str | None) -> None:
     cfg, modelo = p.cfg, p.modelo
-    st.subheader("Projeção de 25 anos")
+    st.subheader("Projeção")
     parametros = dict(reajuste=cfg.reajuste_tarifa_anual, degradacao=cfg.degradacao_anual, modelo=modelo)
     com = projecao.projecao_anual(p.resumo, cfg.investimento_total, escalar_fio_b=True, **parametros)
     sem = projecao.projecao_anual(p.resumo, cfg.investimento_total, escalar_fio_b=False, **parametros)
@@ -184,10 +201,10 @@ def render() -> None:
         st.error("Não consegui consultar a tarifa da ANEEL agora, então a economia das faturas sem linha de consumo ficou aproximada. "
                  "Tente **Atualizar tarifa** em Configurações mais tarde.", icon=":material/cloud_off:")
 
-    ui.painel_alertas(painel_dados.alertas_atuais(p))
     acumulado = roi.serie_acumulada(p.resumo, cfg.investimento_total)
     pb_com, eq_com, pb_sem = _projecao_e_premissas(p) if cfg.completo and p.modelo else (None, None, None)
     _kpis(p, acumulado, pb_com)
+    ui.painel_alertas(painel_dados.alertas_atuais(p))
 
     if cfg.completo and pb_com and not roi.mes_payback(acumulado):
         falta = cfg.investimento_total - p.resumo["economia_rs"].sum()
@@ -195,24 +212,20 @@ def render() -> None:
                 f"a economia acumulada deve alcançar o investimento total em **{_mes(pb_com)}**. Faltam {graficos.rs_md(falta, 2)}.",
                 icon=":material/calendar_month:")
 
-    st.plotly_chart(graficos.grafico_economia_mensal(p.resumo), width="stretch")
+    principais = [graficos.grafico_economia_mensal(p.resumo)]
     if cfg.completo:
-        st.plotly_chart(graficos.grafico_saldo_acumulado(acumulado, roi.mes_payback(acumulado)), width="stretch")
+        principais.append(graficos.grafico_saldo_acumulado(acumulado, roi.mes_payback(acumulado)))
+    ui.graficos_lado_a_lado(*principais)
+    if cfg.completo:
         if cfg.parcela_mensal:
             _bloco_financiamento(p, eq_com)
 
-        st.subheader("Comparação com renda fixa")
-        economia_total = p.resumo["economia_rs"].sum()
-        comparativo = benchmarks.comparar_com_investimento(cfg.investimento_total, cfg.data_investimento, economia_total)
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Usina (economia)", graficos.rs(comparativo["economia_acumulada_rs"], 2), border=True)
-        c2.metric("Se fosse CDI", graficos.rs(comparativo["cdi_valor_final_rs"], 2) if comparativo["cdi_valor_final_rs"] else "—", border=True)
-        c3.metric("Se fosse IPCA", graficos.rs(comparativo["ipca_valor_final_rs"], 2) if comparativo["ipca_valor_final_rs"] else "—", border=True)
-        st.caption("A comparação é do valor investido que seria devolvido pelo CDI/IPCA contra a economia acumulada da usina; "
-                   "a usina continua economizando depois do payback, a renda fixa devolveria só o capital corrigido.")
-
-        if p.modelo:
-            _bloco_projecao(p, pb_com, pb_sem)
+        col_projecao, col_renda_fixa = st.columns([2, 1])
+        with col_projecao:
+            if p.modelo:
+                _bloco_projecao(p, pb_com, pb_sem)
+        with col_renda_fixa:
+            _comparacao_renda_fixa(p)
     if p.modelo:
         _premissas_medidas(p)
     _tabelas_creditos_e_geracao(p)

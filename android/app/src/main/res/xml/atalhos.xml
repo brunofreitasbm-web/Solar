@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="trocar_conexao"
+        android:shortcutShortLabel="@string/trocar_conexao">
+        <intent
+            android:action="com.solar.roi.TROCAR_CONEXAO"
+            android:targetClass="com.solar.roi.MainActivity"
+            android:targetPackage="com.solar.roi" />
+    </shortcut>
+</shortcuts>

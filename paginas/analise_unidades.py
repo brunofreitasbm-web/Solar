@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from paginas import painel_dados
+from paginas import painel_dados, ui
 from solar import graficos, graficos_analise, pagamentos, relatorio_pdf, unidades
 
 
@@ -44,10 +44,12 @@ def render(p: painel_dados.Painel) -> None:
     if df.empty:
         st.info("Nenhuma fatura com esses filtros.", icon=":material/filter_alt_off:")
         return
-    st.plotly_chart(graficos_analise.grafico_heatmap(df, "consumo_kwh", "Consumo por unidade e mês",
-                                                     "mais escuro = mais consumo", " kWh", "Blues"), width="stretch")
-    st.plotly_chart(graficos_analise.grafico_heatmap(df, "economia_rs", "Economia por unidade e mês",
-                                                     "mais escuro = mais economia", "", "Greens"), width="stretch")
-    st.plotly_chart(graficos_analise.grafico_saldo_creditos(df), width="stretch")
-    _mapa()
+    ui.graficos_lado_a_lado(
+        graficos_analise.grafico_heatmap(df, "consumo_kwh", "Consumo por unidade e mês", "mais escuro = mais consumo", " kWh", "Blues"),
+        graficos_analise.grafico_heatmap(df, "economia_rs", "Economia por unidade e mês", "mais escuro = mais economia", "", "Greens"),
+    )
+    col_creditos, col_mapa = st.columns(2)
+    col_creditos.plotly_chart(graficos_analise.grafico_saldo_creditos(df), width="stretch")
+    with col_mapa:
+        _mapa()
     _relatorio(p)

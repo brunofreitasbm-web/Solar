@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from paginas import navegacao, painel_dados, ui
+from paginas import navegacao, painel_dados, portaria, ui
 from solar import backup, configuracoes
 from solar.loggers import agendador
 
@@ -39,6 +39,7 @@ def _barra_lateral() -> None:
                 ui.link_para("dashboard", "Ver alertas")
 
 
+portaria.exigir_acesso()
 _backup_automatico()
 agendador.iniciar()
 nav = st.navigation(navegacao.construir(), position="sidebar", expanded=True)

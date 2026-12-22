@@ -20,11 +20,11 @@ def grafico_cascata(c: Composicao) -> go.Figure:
     """Da conta que existiria sem a usina até a conta real: o que a compensação abate e o
     que ela traz de volta (Fio B e benefício tarifário)."""
     passos = [
-        ("Conta sem a usina", c.sem_usina, "absolute"),
-        ("Energia compensada (abate)", -c.energia_compensada, "relative"),
+        ("Conta sem<br>a usina", c.sem_usina, "absolute"),
+        ("Energia<br>compensada<br>(abate)", -c.energia_compensada, "relative"),
         ("Fio B (GD2)", c.fio_b, "relative"),
-        ("Benefício tarifário SCEE", c.beneficio_scee, "relative"),
-        ("Outros ajustes", c.outros_ajustes, "relative"),
+        ("Benefício<br>tarifário<br>SCEE", c.beneficio_scee, "relative"),
+        ("Outros<br>ajustes", c.outros_ajustes, "relative"),
         ("Conta real", c.real, "total"),
     ]
     passos = [p for p in passos if abs(p[1]) >= 0.5 or p[2] != "relative"]
@@ -37,7 +37,7 @@ def grafico_cascata(c: Composicao) -> go.Figure:
     ))
     fig.update_layout(**layout_base(
         "Da conta sem usina até a conta real",
-        f"a compensação abate {rs(c.energia_compensada)} mas traz {rs(c.fio_b + c.beneficio_scee)} de volta — economia líquida de {rs(c.economia)}",
+        f"abate {rs(c.energia_compensada)}, traz {rs(c.fio_b + c.beneficio_scee)} de volta: economia de {rs(c.economia)}",
     ))
     fig.update_layout(showlegend=False)
     fig.update_yaxes(**eixo_y_moeda())

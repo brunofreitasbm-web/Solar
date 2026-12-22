@@ -27,6 +27,10 @@ Os dados ficam só no seu PC: `data/solar.db` e `data/pdfs/` (fora do git). Opci
 `ANTHROPIC_API_KEY` no `.env` ativa a leitura por IA para faturas que o parser não entende.
 Se algo der errado ao abrir, o motivo fica em `data/solar_app.log`.
 
+## No celular
+
+Há um app Android que abre o Solar deste PC e se atualiza pelo Obtainium: veja [android/README.md](android/README.md).
+
 ## Páginas
 
 | Página | Para quê |
@@ -40,7 +44,7 @@ Se algo der errado ao abrir, o motivo fica em `data/solar_app.log`.
 | Simulador | Quitação antecipada (juros × CDI) e ampliação da usina (VPL, TIR, payback). |
 | Nova usina | Usina em instalação: ficha técnica, geração esperada, destino da energia e retorno antes da 1ª fatura; vincula a UC quando ela chegar. |
 | Vencimentos | Próximos vencimentos, lembretes `.ics` para o calendário e custo dos atrasos. |
-| Configurações | Investimento, financiamento, tributos, backup e tarifa ANEEL do dia. |
+| Configurações | Investimento, financiamento, tributos, tarifa ANEEL do dia, acesso pelo celular, Telegram e backup. |
 
 ## Como a economia é calculada
 

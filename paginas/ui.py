@@ -27,9 +27,17 @@ def link_para(url: str, rotulo: str | None = None) -> None:
 
 def painel_alertas(lista) -> None:
     for a in lista:
-        mostrar = st.error if a.gravidade == "erro" else st.warning
+        texto, atalho = st.columns([4, 1], vertical_alignment="center")
+        mostrar = texto.error if a.gravidade == "erro" else texto.warning
         mostrar(a.texto, icon=":material/error:" if a.gravidade == "erro" else ":material/warning:")
-        link_para(a.pagina, a.rotulo)
+        with atalho:
+            link_para(a.pagina, a.rotulo)
+
+
+def graficos_lado_a_lado(*figuras) -> None:
+    """Aproveita a largura do desktop; no celular as colunas do Streamlit empilham sozinhas."""
+    for coluna, figura in zip(st.columns(len(figuras)), figuras):
+        coluna.plotly_chart(figura, width="stretch")
 
 
 def estado_vazio(mensagem: str, url: str, rotulo: str) -> None:

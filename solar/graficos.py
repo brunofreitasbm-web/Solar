@@ -7,16 +7,20 @@ import plotly.graph_objects as go
 
 COR_ECONOMIA = "#15803D"     # verde — dinheiro que entrou
 COR_PARCELA = "#DC2626"      # vermelho — dinheiro que saiu (financiamento)
-COR_INVESTIMENTO = "#1E40AF"  # azul — referência/meta
+COR_INVESTIMENTO = "#2563EB"  # azul — referência/meta
 COR_SALDO_POSITIVO = "#15803D"
 COR_SALDO_NEGATIVO = "#DC2626"
-COR_GRADE = "#E2E8F0"
+COR_GRADE = "rgba(148,163,184,0.35)"  # translúcida: aparece no tema claro e no escuro
 COR_TEXTO_MUTED = "#64748B"
 
-FONTE = dict(family="Inter, -apple-system, sans-serif", size=13, color="#1E293B")
+# Sem cor fixa: quem escolhe é o tema do Streamlit, claro ou escuro.
+FONTE = dict(family="Inter, -apple-system, sans-serif", size=13)
 
 MESES_PT = {1: "jan", 2: "fev", 3: "mar", 4: "abr", 5: "mai", 6: "jun",
             7: "jul", 8: "ago", 9: "set", 10: "out", 11: "nov", 12: "dez"}
+
+
+MAX_MESES_COM_ROTULO = 14  # acima disso os valores se sobrepõem; ficam só ao passar o mouse
 
 
 def mes_legivel(mes_ref: str) -> str:
@@ -46,13 +50,13 @@ def layout_base(titulo: str, subtitulo: str = "") -> dict:
     if subtitulo:
         titulo_html += f"<br><span style='font-size:12px;color:{COR_TEXTO_MUTED}'>{subtitulo}</span>"
     return dict(
-        title=dict(text=titulo_html, font=dict(size=16, family=FONTE["family"], color="#0F172A")),
+        title=dict(text=titulo_html, font=dict(size=16, family=FONTE["family"])),
         font=FONTE,
-        plot_bgcolor="white",
+        plot_bgcolor="rgba(0,0,0,0)",
         paper_bgcolor="rgba(0,0,0,0)",
         margin=dict(l=10, r=10, t=60, b=60),
         legend=dict(orientation="h", yanchor="top", y=-0.18, xanchor="left", x=0, font=dict(size=12)),
-        hoverlabel=dict(bgcolor="white", font_size=13, bordercolor=COR_GRADE),
+        hoverlabel=dict(font_size=13),
         separators=",.",  # formatação pt-BR: vírgula decimal, ponto de milhar
     )
 
@@ -67,22 +71,23 @@ def eixo_x_categoria() -> dict:
 
 
 def grafico_economia_mensal(resumo: pd.DataFrame) -> go.Figure:
-    """Barras verdes com rótulo de valor direto (bom para até ~30 meses) e uma linha
+    """Barras verdes, com o valor escrito enquanto couber, e uma linha
     tracejada da média, para o olho comparar cada mês sem precisar calcular de cabeça."""
     media = resumo["economia_rs"].mean()
     meses = [mes_legivel(m) for m in resumo["mes_ref"]]
+    posicao_rotulo = "outside" if len(meses) <= MAX_MESES_COM_ROTULO else "none"
 
     fig = go.Figure()
     fig.add_bar(
         x=meses, y=resumo["economia_rs"], marker_color=COR_ECONOMIA, name="Economia do mês",
-        text=[rs(v) for v in resumo["economia_rs"]], textposition="outside",
+        text=[rs(v) for v in resumo["economia_rs"]], textposition=posicao_rotulo,
         textfont=dict(size=10, color=COR_TEXTO_MUTED),
         hovertemplate="%{x}<br>Economia: %{text}<extra></extra>",
     )
     fig.add_hline(
         y=media, line_dash="dash", line_color=COR_TEXTO_MUTED, line_width=1,
         annotation_text=f"média {rs(media)}/mês", annotation_position="top left",
-        annotation_font=dict(size=11, color=COR_TEXTO_MUTED),
+        annotation_font=dict(size=11, color=COR_TEXTO_MUTED), annotation_bgcolor="white",
     )
     fig.update_layout(**layout_base("Economia mensal", "quanto a compensação de energia valeu em R$ a cada mês"))
     fig.update_yaxes(**eixo_y_moeda())

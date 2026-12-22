@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raiz" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/fundo">
+
+    <WebView android:id="@+id/web" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" />
+
+    <LinearLayout android:id="@+id/abrindo" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@color/fundo" android:gravity="center" android:orientation="vertical" android:visibility="gone">
+        <ProgressBar android:layout_width="48dp" android:layout_height="48dp" />
+        <TextView style="@style/Texto" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:accessibilityLiveRegion="polite" android:text="@string/abrindo" />
+    </LinearLayout>
+
+    <ScrollView android:id="@+id/erro" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@color/fundo" android:fillViewport="true" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="vertical" android:padding="24dp">
+            <TextView style="@style/Titulo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:accessibilityHeading="true" android:text="@string/erro_titulo" />
+            <TextView android:id="@+id/erro_passos" style="@style/Texto" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp" />
+            <Button android:id="@+id/tentar" style="@style/BotaoPrimario" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="@string/tentar_de_novo" />
+            <Button android:id="@+id/trocar" style="@style/BotaoSecundario" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/trocar_conexao" />
+        </LinearLayout>
+    </ScrollView>
+
+    <ScrollView android:id="@+id/conexao" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@color/fundo" android:fillViewport="true" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="vertical" android:padding="24dp">
+            <TextView style="@style/Titulo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:accessibilityHeading="true" android:text="@string/conectar_titulo" />
+            <TextView style="@style/Texto" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:text="@string/conectar_passos" />
+            <TextView style="@style/Rotulo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="24dp" android:labelFor="@id/endereco" android:text="@string/endereco" />
+            <EditText android:id="@+id/endereco" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/endereco_exemplo" android:imeOptions="actionNext" android:importantForAutofill="no"
+                android:inputType="textUri" android:minHeight="48dp" android:textColor="@color/texto" />
+            <TextView style="@style/Rotulo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:labelFor="@id/codigo" android:text="@string/codigo" />
+            <EditText android:id="@+id/codigo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:imeOptions="actionDone" android:importantForAutofill="no" android:inputType="textCapCharacters|textNoSuggestions"
+                android:maxLength="8" android:minHeight="48dp" android:textColor="@color/texto" />
+            <Button android:id="@+id/conectar" style="@style/BotaoPrimario" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="@string/conectar" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
