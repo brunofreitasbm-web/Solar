@@ -41,10 +41,19 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # O padrão do emulador tem pouca memória para o Python e o Streamlit dentro da página.
+          ram-size: 4096M
+          heap-size: 512M
+          cores: 4
           script: bash android/testar-no-emulador.sh app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: tela-do-emulador, path: tela.png, if-no-files-found: ignore }
+        with:
+          name: diagnostico-do-emulador
+          path: |
+            tela.png
+            logcat.txt
+          if-no-files-found: ignore
 
   # Só publica o APK que o emulador conseguiu abrir.
   publicar:
