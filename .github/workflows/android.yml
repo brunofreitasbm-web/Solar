@@ -1,0 +1,35 @@
+name: android
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --max-workers=2 :app:testReleaseUnitTest :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: solar-apk, path: android/app/build/outputs/apk/release/app-release.apk }
+      # Todo push no master vira uma Release nova (v0.1.<número>), que o Obtainium instala como atualização.
+      # --latest=false: o atualizador do Windows (solar/atualizador.py) lê a release "latest" e precisa achar o .zip.
+      - name: Publica o APK numa Release nova
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk solar.apk
+          gh release create "v0.1.${APP_VERSION_CODE}" solar.apk --target "$GITHUB_SHA" --latest=false \
+            --title "Solar ROI Android 0.1.${APP_VERSION_CODE}" \
+            --notes "APK assinado com a chave fixa do projeto: instala por cima da versão anterior. Commit: $GITHUB_SHA"

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Solar ROI</string>
+    <string name="trocar_conexao">Trocar conexão</string>
+    <string name="conectar_titulo">Conecte ao seu computador</string>
+    <string name="conectar_passos">1. No computador, abra o Solar ROI e vá em Configurações → Celular.\n2. Ligue \"Permitir acesso pelo celular\" e reabra o Solar.\n3. Digite aqui o endereço e o código que aparecem lá.</string>
+    <string name="endereco">Endereço</string>
+    <string name="endereco_exemplo">192.168.0.10:8501</string>
+    <string name="endereco_invalido">Endereço inválido. Use o formato 192.168.0.10:8501.</string>
+    <string name="codigo">Código de acesso</string>
+    <string name="codigo_vazio">Digite o código que aparece no computador.</string>
+    <string name="conectar">Conectar ao Solar</string>
+    <string name="abrindo">Abrindo o Solar…</string>
+    <string name="erro_titulo">Não encontrei o Solar</string>
+    <string name="erro_passos">Confira se:\n• o computador está ligado, com o Solar ROI aberto;\n• o celular está no mesmo Wi-Fi (ou com o Tailscale ligado);\n• o endereço %1$s ainda é o que aparece em Configurações → Celular.</string>
+    <string name="tentar_de_novo">Tentar de novo</string>
+    <string name="baixando">Baixando %1$s…</string>
+    <string name="sem_app">Nenhum app do celular abre este link.</string>
+</resources>
