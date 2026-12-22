@@ -1,23 +1,27 @@
 # Solar ROI no celular (APK + Obtainium)
 
-O app abre no celular o Solar que está rodando no PC, com os mesmos dados. O PC precisa estar ligado, com o Solar aberto
-(pode minimizar).
+O app roda o Solar inteiro dentro do celular, sem computador. Os dados ficam no próprio aparelho.
 
-## Instalar (uma vez)
-1. No PC: **Configurações → Celular → Permitir acesso pelo celular**. Feche e abra o Solar; se o Windows perguntar, permita
-   redes privadas.
-2. No celular, instale o Obtainium: `github.com/ImranR98/Obtainium`, aba Releases.
-3. **Adicionar app** e cole `https://github.com/brunofreitasbm-web/Solar`. Toque em **Adicionar** e depois em **Instalar**.
-4. Nas configurações do Obtainium, ligue a verificação e as **atualizações em segundo plano**. No Android 12 ou mais novo, ele
-   costuma atualizar sem perguntar os apps que ele mesmo instalou.
-5. Abra o Solar ROI e digite o endereço e o código que aparecem no PC.
+## Instalar
+1. No Obtainium, **Adicionar app** e cole `https://github.com/brunofreitasbm-web/Solar`.
+2. Abra o Solar ROI. A abertura leva alguns segundos.
 
-Para mudar o endereço ou o código: segure o ícone do app e toque em **Trocar conexão**.
+## Trazer os dados do computador
+1. No Solar do PC: **Configurações → Backup → Baixar o backup mais recente** (arquivo `solar_….zip`).
+2. Mande o arquivo para o celular (Drive, WhatsApp ou cabo).
+3. No app, na primeira tela, escolha o arquivo e toque em **Trazer estes dados**.
 
-## Fora de casa
-Instale o Tailscale no PC e no celular, com a mesma conta. A aba Celular passa a mostrar também o endereço `100.x.x.x`, que
-funciona de qualquer lugar. Não abra a porta no roteador: a conexão é http, sem criptografia.
+Os dois não se sincronizam sozinhos. Para levar de um lado ao outro, repita o backup.
+
+## O que muda no celular
+- Sem **Geração dos loggers**: a coleta depende do PC ligado na rede da usina.
+- O QR do Pix não é lido das faturas enviadas pelo celular (o código de barras é).
+- Os dados somem se o app for desinstalado. Baixe um backup de vez em quando.
+
+## Como é montado
+`web/montar.py` baixa o Streamlit para navegador (stlite) e o Python (Pyodide), confere cada arquivo por sha256 e junta o
+código do Solar. O Gradle roda o script a cada build (precisa do Python 3.14; defina `PYTHON` se não for o `python3`).
 
 ## Publicar
-Todo push no `master` gera o APK e uma Release `v0.1.<número>` (`.github/workflows/android.yml`). A chave `keystore/solar.jks`
-é fixa e pública, como no Plad.
+Todo push no `master` compila o APK, abre num emulador sem internet e só então publica a Release `v0.1.<número>`
+(`.github/workflows/android.yml`). A chave `keystore/solar.jks` é fixa e pública, como no Plad.

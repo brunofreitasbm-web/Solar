@@ -170,3 +170,20 @@ def test_restaurar_troca_o_banco_e_guarda_copia_de_seguranca(tmp_path, monkeypat
     seguranca = backup.restaurar_backup(arquivo)
     assert sqlite3.connect(banco).execute("SELECT x FROM t").fetchone() == (1,)
     assert sqlite3.connect(seguranca).execute("SELECT x FROM t").fetchone() == (99,)
+
+
+def test_restaurar_arquivo_invalido_nao_toca_no_banco(tmp_path, monkeypatch):
+    import io
+    import zipfile
+    banco = tmp_path / "solar.db"
+    banco.write_bytes(b"banco atual")
+    monkeypatch.setattr(config, "CAMINHO_DB", banco)
+    sem_banco, corrompido = io.BytesIO(), io.BytesIO()
+    with zipfile.ZipFile(sem_banco, "w") as zf:
+        zf.writestr("outro.txt", "x")
+    with zipfile.ZipFile(corrompido, "w") as zf:
+        zf.writestr("solar.db", "isto não é um banco SQLite" * 50)
+    for arquivo in (io.BytesIO(b"nem zip"), sem_banco, corrompido):
+        with pytest.raises(backup.BackupInvalido):
+            backup.restaurar_backup(arquivo)
+    assert banco.read_bytes() == b"banco atual"

@@ -9,10 +9,15 @@ import tempfile
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import BinaryIO
 
 from solar import config
 
 PADRAO_NOME = "solar_*.zip"
+
+
+class BackupInvalido(ValueError):
+    """O arquivo escolhido não é um backup do Solar; o banco atual não foi tocado."""
 
 
 def _destino(pasta: Path | str | None) -> Path:
@@ -55,6 +60,8 @@ def backup_automatico_se_necessario(
     pasta: Path | str | None = None, dias: int = config.DIAS_ENTRE_BACKUPS_AUTOMATICOS, agora: datetime | None = None
 ) -> Path | None:
     """Faz backup se o último tem mais de `dias` dias (ou se não há nenhum)."""
+    if not config.CAMINHO_DB.exists():
+        return None
     agora = agora or datetime.now()
     existentes = listar_backups(pasta)
     if existentes:
@@ -64,12 +71,26 @@ def backup_automatico_se_necessario(
     return fazer_backup(pasta, agora=agora)
 
 
-def restaurar_backup(arquivo: Path) -> Path:
+def _extrair_banco(arquivo: Path | BinaryIO, pasta: str) -> Path:
+    try:
+        with zipfile.ZipFile(arquivo) as zf:
+            banco = Path(zf.extract("solar.db", pasta))
+        con = sqlite3.connect(banco)
+        try:
+            con.execute("SELECT 1 FROM sqlite_master").fetchone()
+        finally:
+            con.close()
+    except (zipfile.BadZipFile, KeyError, sqlite3.DatabaseError) as erro:
+        raise BackupInvalido("Este arquivo não é um backup do Solar. Escolha o .zip que começa com “solar_”.") from erro
+    return banco
+
+
+def restaurar_backup(arquivo: Path | BinaryIO) -> Path:
     """Troca o banco atual pelo do backup, guardando antes uma cópia do atual ao lado."""
     segurança = config.CAMINHO_DB.with_name(f"solar_antes_de_restaurar_{datetime.now():%Y%m%d_%H%M%S}.db")
-    if config.CAMINHO_DB.exists():
-        shutil.copy2(config.CAMINHO_DB, segurança)
-    with zipfile.ZipFile(arquivo) as zf, tempfile.TemporaryDirectory() as tmp:
-        zf.extract("solar.db", tmp)
-        shutil.copy2(Path(tmp) / "solar.db", config.CAMINHO_DB)
+    with tempfile.TemporaryDirectory() as tmp:
+        banco = _extrair_banco(arquivo, tmp)
+        if config.CAMINHO_DB.exists():
+            shutil.copy2(config.CAMINHO_DB, segurança)
+        shutil.copy2(banco, config.CAMINHO_DB)
     return segurança

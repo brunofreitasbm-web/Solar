@@ -49,7 +49,7 @@ def render() -> None:
                 f"Chave de API {tipo_api}:",
                 type="password",
                 placeholder="Cole sua chave de API aqui",
-                help="A chave fica armazenada no banco de dados local do seu computador.",
+                help="A chave fica armazenada no banco de dados local deste aparelho.",
             )
 
             if st.button("Salvar Chave", type="primary"):

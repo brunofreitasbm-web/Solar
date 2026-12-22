@@ -2,6 +2,13 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+// O Python, o Streamlit e o código do Solar são montados a cada build e embutidos no APK.
+val pastaDoSolar = layout.buildDirectory.dir("solar-assets")
+val montarSolar = tasks.register<Exec>("montarSolar") {
+    commandLine(System.getenv("PYTHON") ?: "python3", rootProject.file("web/montar.py").path, pastaDoSolar.get().asFile.path)
+}
+tasks.named("preBuild") { dependsOn(montarSolar) }
+
 android {
     namespace = "com.solar.roi"
     compileSdk = 36
@@ -26,11 +33,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    sourceSets["main"].assets.srcDir(pastaDoSolar)
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-}
-dependencies {
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
 }

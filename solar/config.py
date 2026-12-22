@@ -10,6 +10,8 @@ else:
     RAIZ = Path(__file__).resolve().parent.parent
 # Permite rodar pelo código usando a pasta de dados do executável já instalado (faturas, PDFs, backups).
 RAIZ_DADOS = Path(os.environ["SOLAR_RAIZ_DADOS"]) if os.getenv("SOLAR_RAIZ_DADOS") else RAIZ
+# No app Android o Solar roda dentro da página (Pyodide): não há threads, rede local nem outros programas.
+NO_CELULAR = sys.platform == "emscripten"
 PASTA_DADOS = RAIZ_DADOS / "data"
 PASTA_PDFS = PASTA_DADOS / "pdfs"
 CAMINHO_DB = PASTA_DADOS / "solar.db"

@@ -18,18 +18,52 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --max-workers=2 :app:testReleaseUnitTest :app:assembleRelease
+      - run: ./gradlew --max-workers=2 :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: solar-apk, path: android/app/build/outputs/apk/release/app-release.apk }
+
+  emulador:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: solar-apk }
+      - name: Libera a aceleração do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: bash android/testar-no-emulador.sh app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tela-do-emulador, path: tela.png, if-no-files-found: ignore }
+
+  # Só publica o APK que o emulador conseguiu abrir.
+  publicar:
+    needs: emulador
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: solar-apk }
       # Todo push no master vira uma Release nova (v0.1.<número>), que o Obtainium instala como atualização.
       # --latest=false: o atualizador do Windows (solar/atualizador.py) lê a release "latest" e precisa achar o .zip.
       - name: Publica o APK numa Release nova
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk solar.apk
+          cp app-release.apk solar.apk
           gh release create "v0.1.${APP_VERSION_CODE}" solar.apk --target "$GITHUB_SHA" --latest=false \
             --title "Solar ROI Android 0.1.${APP_VERSION_CODE}" \
             --notes "APK assinado com a chave fixa do projeto: instala por cima da versão anterior. Commit: $GITHUB_SHA"

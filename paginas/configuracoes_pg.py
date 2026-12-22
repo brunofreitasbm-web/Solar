@@ -4,8 +4,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from paginas import ui
-from solar import backup, config, configuracoes, rede, telegram
+from paginas import transferencia, ui
+from solar import backup, config, configuracoes, telegram
 from solar.tarifa import aneel
 
 
@@ -87,8 +87,7 @@ def _historico_backups(pasta: str) -> None:
             st.rerun()
 
 
-def _bloco_backup(cfg: configuracoes.Configuracoes) -> None:
-    st.subheader("Backup")
+def _pasta_de_backup(cfg: configuracoes.Configuracoes) -> str:
     st.caption(f"O app faz um backup do banco a cada {config.DIAS_ENTRE_BACKUPS_AUTOMATICOS} dias e guarda os "
                f"{config.BACKUPS_MANTIDOS} mais recentes. Aponte a pasta para o Google Drive, OneDrive ou Dropbox do seu PC "
                "para a cópia sair do computador sozinha.")
@@ -102,6 +101,16 @@ def _bloco_backup(cfg: configuracoes.Configuracoes) -> None:
     if pasta and not Path(pasta).is_dir():
         st.error("Pasta não encontrada. Crie a pasta ou copie o caminho pela barra de endereço do Explorador de Arquivos.",
                  icon=":material/folder_off:")
+    return pasta
+
+
+def _bloco_backup(cfg: configuracoes.Configuracoes) -> None:
+    st.subheader("Backup")
+    if config.NO_CELULAR:
+        pasta = ""
+        st.caption("Os dados ficam só neste celular e somem se o app for desinstalado. Baixe um backup de vez em quando.")
+    else:
+        pasta = _pasta_de_backup(cfg)
 
     incluir_pdfs = st.checkbox("Incluir os PDFs das faturas", value=False, help="Aumenta bastante o tamanho; o banco já guarda tudo o que foi lido.")
     if st.button("Fazer backup agora", icon=":material/backup:"):
@@ -111,7 +120,10 @@ def _bloco_backup(cfg: configuracoes.Configuracoes) -> None:
             st.success(f"Backup salvo em {arquivo} ({arquivo.stat().st_size / 1024:,.0f} KB).", icon=":material/check_circle:")
         except OSError as erro:
             st.error(f"Não consegui salvar o backup nessa pasta: {erro}. Confira se ela existe e se você pode gravar nela.")
+    transferencia.enviar_dados(pasta or None)
     _historico_backups(pasta)
+    st.subheader("Trazer dados de outro aparelho")
+    transferencia.receber_dados()
 
 
 def _bloco_telegram() -> None:
@@ -120,7 +132,7 @@ def _bloco_telegram() -> None:
                "e o código de barras. Cada UC/mês é avisado uma única vez. "
                "Para criar o bot: abra o @BotFather no Telegram, envie /newbot e copie o token.")
     cfg = telegram.carregar()
-    token = st.text_input("Token do bot", value=cfg.token, type="password", help="Fica salvo só neste computador.").strip()
+    token = st.text_input("Token do bot", value=cfg.token, type="password", help="Fica salvo só neste aparelho.").strip()
     col_chat, col_achar = st.columns([3, 1], vertical_alignment="bottom")
     chat_id = col_chat.text_input("ID do chat", value=cfg.chat_id, key="telegram_chat_id_campo",
                                   help="Envie /start ao seu bot e use o botão ao lado para preencher sozinho.").strip()
@@ -146,43 +158,6 @@ def _bloco_telegram() -> None:
             st.error(str(erro), icon=":material/error:")
 
 
-def _dados_de_conexao() -> None:
-    porta = st.get_option("server.port")
-    enderecos = rede.enderecos()
-    if not enderecos:
-        st.warning("Este PC está sem rede. Conecte-o ao Wi-Fi ou ao cabo e volte aqui.", icon=":material/wifi_off:")
-        return
-    st.markdown("No celular, abra o app **Solar ROI** e digite:")
-    col_endereco, col_codigo = st.columns(2)
-    with col_endereco:
-        st.caption("Endereço (o que começa com 100. é o do Tailscale e funciona fora de casa)")
-        for ip in enderecos:
-            st.code(f"{ip}:{porta}", language=None)
-    with col_codigo:
-        st.caption("Código de acesso")
-        st.code(rede.codigo(), language=None)
-        if st.button("Trocar o código", icon=":material/lock_reset:", help="Desconecta todos os celulares até digitarem o código novo."):
-            rede.trocar_codigo()
-            ui.avisar("Código trocado. Digite o novo no celular.")
-            st.rerun()
-
-
-def _bloco_celular() -> None:
-    st.subheader("Usar no celular")
-    st.caption("O celular abre o Solar que está neste PC, com os mesmos dados. Funciona com o Solar aberto aqui (pode minimizar) "
-               "e o celular no mesmo Wi-Fi.")
-    ligada = st.toggle("Permitir acesso pelo celular", value=rede.ativa())
-    if ligada != rede.ativa():
-        rede.definir_ativa(ligada)
-        st.rerun()
-    escutando = st.get_option("server.address") == "0.0.0.0"
-    if ligada != escutando:
-        st.info(f"Feche e abra o Solar ROI para {'ligar' if ligada else 'desligar'} o acesso."
-                + (" Se o Windows perguntar, permita o acesso em redes privadas." if ligada else ""), icon=":material/restart_alt:")
-    if ligada:
-        _dados_de_conexao()
-
-
 def _bloco_tarifa(icms: float, pis_cofins: float) -> None:
     st.subheader("Tarifa de energia (ANEEL)")
     col_a, col_b = st.columns([3, 1], vertical_alignment="center")
@@ -204,17 +179,14 @@ def _bloco_tarifa(icms: float, pis_cofins: float) -> None:
 def render() -> None:
     st.title("Configurações")
     cfg = configuracoes.carregar()
-    aba_investimento, aba_tarifa, aba_celular, aba_telegram, aba_backup = st.tabs([
-        ":material/payments: Investimento", ":material/bolt: Tarifa", ":material/smartphone: Celular",
-        ":material/send: Telegram", ":material/backup: Backup",
+    aba_investimento, aba_tarifa, aba_telegram, aba_backup = st.tabs([
+        ":material/payments: Investimento", ":material/bolt: Tarifa", ":material/send: Telegram", ":material/backup: Backup",
     ], key="configuracoes_aba")  # sem key, a aba volta para a 1ª a cada rerun
     with aba_investimento:
         novos = _investimento(cfg) | _tributos_e_projecao(cfg)
         _botao_salvar(cfg, novos)
     with aba_tarifa:
         _bloco_tarifa(novos["icms"], novos["pis_cofins"])
-    with aba_celular:
-        _bloco_celular()
     with aba_telegram:
         _bloco_telegram()
     with aba_backup:

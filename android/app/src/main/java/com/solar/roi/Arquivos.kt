@@ -1,15 +1,14 @@
 package com.solar.roi
 
-import android.app.DownloadManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
-import android.webkit.CookieManager
+import android.provider.MediaStore
+import android.util.Base64
 import android.webkit.MimeTypeMap
-import android.webkit.URLUtil
 import android.webkit.WebChromeClient.FileChooserParams
-import android.widget.Toast
+import java.io.IOException
 
 /** O Streamlit pede extensões (".pdf"); o seletor do Android só entende tipos MIME. */
 fun intentParaEscolher(parametros: FileChooserParams): Intent {
@@ -27,13 +26,17 @@ fun arquivosEscolhidos(dados: Intent?): Array<Uri>? {
     return dados?.data?.let { arrayOf(it) }
 }
 
-fun baixar(contexto: Context, url: String, disposicao: String?, tipo: String?) {
-    val nome = URLUtil.guessFileName(url, disposicao, tipo)
-    val pedido = DownloadManager.Request(Uri.parse(url))
-        .setMimeType(tipo)
-        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nome)
-    CookieManager.getInstance().getCookie(url)?.let { pedido.addRequestHeader("Cookie", it) }
-    contexto.getSystemService(DownloadManager::class.java).enqueue(pedido)
-    Toast.makeText(contexto, contexto.getString(R.string.baixando, nome), Toast.LENGTH_SHORT).show()
+/** O WebView não salva os arquivos gerados na página; eles chegam em base64 e vão para a pasta Downloads. */
+fun salvarEmDownloads(contexto: Context, nome: String, tipo: String, base64: String): Boolean {
+    val dados = Base64.decode(base64, Base64.DEFAULT)
+    val valores = ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, nome)
+        if (tipo.isNotEmpty()) put(MediaStore.Downloads.MIME_TYPE, tipo)
+    }
+    return try {
+        val destino = contexto.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, valores) ?: return false
+        contexto.contentResolver.openOutputStream(destino)?.use { it.write(dados) } != null
+    } catch (_: IOException) {
+        false
+    }
 }

@@ -23,8 +23,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 
-from solar import rede
-
 log = logging.getLogger("solar.desktop")
 
 # Sem proxy: em rede corporativa um proxy configurado faria o health check de 127.0.0.1 falhar.
@@ -277,30 +275,21 @@ def avisar_erro(texto: str, titulo: str = "Solar ROI") -> None:
         print(f"{titulo}: {texto}", flush=True)
 
 
-def opcoes_de_rede() -> list[str]:
-    """Sem o acesso do celular ligado, ninguém fora deste PC alcança o servidor."""
-    if not rede.ativa():
-        return ["--server.address=127.0.0.1"]
-    # O Streamlit só reconhece sozinho o IP principal; o do Tailscale precisa ser listado.
-    return ["--server.address=0.0.0.0", *(f"--server.corsAllowedOrigins=http://{ip}" for ip in rede.enderecos())]
-
-
 def rodar_streamlit(app_script: Path, porta: int) -> None:
     import streamlit.web.cli as stcli
 
-    rede_escolhida = opcoes_de_rede()
     sys.argv = [
         "streamlit",
         "run",
         str(app_script),
         f"--server.port={porta}",
-        *rede_escolhida,
+        "--server.address=127.0.0.1",
         "--server.headless=true",
         "--server.fileWatcherType=none",
         "--browser.gatherUsageStats=false",
         "--global.developmentMode=false",
     ]
-    log.info("Subindo o Streamlit em %s (%s).", url_app(porta), rede_escolhida[0])
+    log.info("Subindo o Streamlit em %s.", url_app(porta))
     stcli.main()
 
 
