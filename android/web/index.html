@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar ROI</title>
+<link rel="stylesheet" href="stlite/stlite.css">
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+  import {mount} from "./stlite/stlite.js";
+  if (window.SolarAndroid) {
+    entregarDownloadsAoAndroid();
+    avisarQuandoAbrir();
+  }
+
+  // O Streamlit baixa criando um link "blob:" e o descarta na hora; guardamos o conteúdo para o Android gravar.
+  function entregarDownloadsAoAndroid() {
+    const conteudos = new Map();
+    const criar = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (objeto) => {
+      const url = criar(objeto);
+      if (objeto instanceof Blob) conteudos.set(url, objeto);
+      return url;
+    };
+    const salvar = (link) => {
+      const blob = link.hasAttribute("download") && conteudos.get(link.href);
+      if (!blob) return false;
+      const leitor = new FileReader();
+      const nome = link.getAttribute("download") || "solar";
+      leitor.onload = () => window.SolarAndroid.salvar(nome, blob.type.split(";")[0], leitor.result.split(",")[1]);
+      leitor.readAsDataURL(blob);
+      return true;
+    };
+    const clicar = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (!salvar(this)) clicar.call(this); };
+    document.addEventListener("click", (evento) => {
+      const link = evento.target.closest("a[download]");
+      if (link && salvar(link)) evento.preventDefault();
+    }, true);
+  }
+
+  function avisarQuandoAbrir() {
+    const observador = new MutationObserver(() => {
+      if (!document.querySelector("h1")) return;
+      observador.disconnect();
+      window.SolarAndroid.pronto();
+    });
+    observador.observe(document.body, {childList: true, subtree: true});
+  }
+
+  const aqui = (caminho) => new URL(caminho, location.href).href;
+  mount({
+    entrypoint: "app.py",
+    archives: [{url: aqui("solar.zip"), format: "zip", options: {}}],
+    prebuiltPackageNames: /*PACOTES*/[],
+    pyodideUrl: aqui("pyodide/pyodide.mjs"),
+    idbfsMountpoints: ["/dados"],
+    env: {SOLAR_RAIZ_DADOS: "/dados"},
+  }, document.getElementById("root"));
+</script>
+</body>
+</html>

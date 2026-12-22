@@ -2,8 +2,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from paginas import navegacao, painel_dados, portaria, ui
-from solar import backup, configuracoes
+from paginas import navegacao, painel_dados, ui
+from solar import backup, config, configuracoes
 from solar.loggers import agendador
 
 ASSETS = Path(__file__).parent / "assets"
@@ -22,7 +22,9 @@ def _backup_automatico() -> None:
         return
     st.session_state["backup_verificado"] = True
     try:
-        backup.backup_automatico_se_necessario(configuracoes.carregar().pasta_backup or None)
+        # A pasta configurada vem do PC quando os dados são trazidos de lá; no celular ela não existe.
+        pasta = None if config.NO_CELULAR else configuracoes.carregar().pasta_backup or None
+        backup.backup_automatico_se_necessario(pasta)
     except OSError as erro:
         st.sidebar.warning(f"Não consegui fazer o backup automático: {erro}. Confira a pasta em Configurações.")
 
@@ -39,9 +41,9 @@ def _barra_lateral() -> None:
                 ui.link_para("dashboard", "Ver alertas")
 
 
-portaria.exigir_acesso()
 _backup_automatico()
-agendador.iniciar()
+if not config.NO_CELULAR:
+    agendador.iniciar()
 nav = st.navigation(navegacao.construir(), position="sidebar", expanded=True)
 _barra_lateral()
 ui.mostrar_avisos()

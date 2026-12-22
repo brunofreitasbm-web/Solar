@@ -5,6 +5,7 @@ from importlib import import_module
 
 import streamlit as st
 
+from solar import config
 from solar.faturas import pendentes as fila
 
 CHAVE_PAGINAS = "_paginas_registradas"
@@ -27,6 +28,8 @@ ROTAS = (
     ("Sistema", "configuracoes_pg", "Configurações", ":material/settings:", "configuracoes"),
 )
 PAGINA_INICIAL = "dashboard"
+# A coleta dos loggers precisa ficar ligada o dia todo, na rede da usina: é tarefa do PC.
+SO_NO_COMPUTADOR = frozenset({"geracao-loggers"})
 
 
 def _renderizador(modulo: str):
@@ -47,6 +50,8 @@ def construir() -> dict[str, list[st.Page]]:
     grupos: dict[str, list[st.Page]] = {}
     registro: dict[str, st.Page] = {}
     for grupo, modulo, titulo, icone, url in ROTAS:
+        if config.NO_CELULAR and url in SO_NO_COMPUTADOR:
+            continue
         pagina = st.Page(_renderizador(modulo), title=_titulo(modulo, titulo), icon=icone,
                          url_path=url, default=url == PAGINA_INICIAL)
         grupos.setdefault(grupo, []).append(pagina)

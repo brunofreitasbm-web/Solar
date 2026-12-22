@@ -3,6 +3,7 @@ from pathlib import Path
 import streamlit as st
 
 from paginas import ui
+from solar import config
 from solar.faturas import pendentes as fila
 from solar.faturas.armazenamento_mensal import (
     carregar_acumulado,
@@ -187,7 +188,8 @@ def _aba_pasta() -> None:
 
 def render() -> None:
     st.title("Enviar faturas")
-    st.caption("Arraste seus arquivos PDF/TXT ou importe de uma pasta no computador.")
+    st.caption("Escolha os PDFs das contas de energia." if config.NO_CELULAR
+               else "Arraste seus arquivos PDF/TXT ou importe de uma pasta no computador.")
 
     pendentes = fila.contar()
     if pendentes:
@@ -196,6 +198,10 @@ def render() -> None:
             icon=":material/fact_check:",
         )
         ui.link_para("revisar-leitura", f"Revisar {pendentes} fatura(s) agora")
+
+    if config.NO_CELULAR:
+        _aba_arquivos()
+        return
 
     aba_upload, aba_pasta = st.tabs([
         ":material/upload_file: Arrastar arquivos",

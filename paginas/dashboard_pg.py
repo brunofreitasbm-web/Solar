@@ -1,7 +1,7 @@
 import streamlit as st
 
-from paginas import analise_unidades, painel_dados, ui
-from solar import benchmarks, creditos, financiamento, graficos, graficos_analise, projecao, roi, saude
+from paginas import analise_unidades, painel_dados, transferencia, ui
+from solar import benchmarks, config, creditos, financiamento, graficos, graficos_analise, projecao, roi, saude
 
 
 def _mes(mes: str | None) -> str:
@@ -172,7 +172,17 @@ def _tabelas_creditos_e_geracao(p: painel_dados.Painel) -> None:
                    icon=":material/solar_power:")
 
 
+def _trazer_do_computador() -> None:
+    with st.container(border=True):
+        st.markdown("**Já usa o Solar no computador?** Traga suas faturas e configurações.")
+        st.caption("No computador: Configurações → Backup → Baixar o backup mais recente. Mande o arquivo para este celular "
+                   "e escolha-o aqui.")
+        transferencia.receber_dados()
+
+
 def _primeiros_passos() -> None:
+    if config.NO_CELULAR:
+        _trazer_do_computador()
     st.markdown("Bem-vindo! Em três passos o painel mostra quanto a usina já economizou e quando ela se paga.")
     passos = (
         ("1. Envie as faturas", "Baixe da Equatorial ou arraste os PDFs das contas de energia.", "enviar-faturas", "Enviar faturas"),
