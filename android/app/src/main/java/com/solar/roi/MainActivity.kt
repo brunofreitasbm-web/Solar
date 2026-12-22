@@ -39,7 +39,8 @@ class MainActivity : Activity() {
         setContentView(R.layout.principal)
         conexao = Conexao(this)
         web = findViewById(R.id.web)
-        paineis = listOf(web, findViewById(R.id.abrindo), findViewById(R.id.erro), findViewById(R.id.conexao))
+        // Tipo explícito: sem ele o Kotlin infere um array de WebView e o app fecha ao guardar os outros painéis.
+        paineis = listOf(R.id.web, R.id.abrindo, R.id.erro, R.id.conexao).map { findViewById<View>(it) }
         respeitarBarrasDoSistema()
         configurarWeb()
         findViewById<Button>(R.id.conectar).setOnClickListener { conectar() }
